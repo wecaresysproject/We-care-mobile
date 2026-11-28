@@ -58,6 +58,9 @@ class DoctorApiConstants {
   /// "إحصائيات" لشهر — `?month=&year=`.
   static const getStatistics = "/DoctorHome/statistics";
 
+  /// "كشوف الحساب" لشهر — `?month=&year=`.
+  static const getAccountStatement = "/DoctorHome/account-statement";
+
   /// شاشة الحجوزات — بيانات الطبيب ومواعيد اليوم وقائمة الانتظار، من غير
   /// parameters.
   static const getDoctorBookings = "/DoctorBookings/bookings";
@@ -78,6 +81,11 @@ class DoctorApiConstants {
   /// تسجيل انتهاء اجتماع الفيديو — `POST` و`?appointmentId=` من غير body.
   static const endVideoMeeting = "/Video/end";
 
+  /// وجود الطبيب جوه غرفة Jitsi — `POST` و`?appointmentId=&state=` من غير
+  /// body. `state`: `joined` | `heartbeat` | `left`. الـ Backend بيعتبره
+  /// موجود لو آخر heartbeat من أقل من 45 ثانية (`isDoctorInRoom`).
+  static const videoMeetingPresence = "/Video/presence";
+
   /// صلاحيات الطبيب على الملف الطبى لمريض الحجز (الموديولات المسموحة
   /// وميعاد انتهاء الوصول) — `?bookingId=`.
   static const getBookingPatientAccess =
@@ -94,6 +102,9 @@ class DoctorApiConstants {
 
   /// "ملفات المرضى" — الحجوزات اللى صلاحية بيانات مريضها لسه مفتوحة.
   static const openPatientFiles = "/DoctorBookings/patient-files/open";
+
+  /// "الحجوزات المجدولة" — الحجوزات القادمة للطبيب، `?search=` اختيارى.
+  static const scheduledBookings = "/DoctorBookings/scheduled";
 
   /// "ملفات المرضى القدامى" — كل مريض الطبيب كشف عليه قبل كده.
   static const previousPatients = "/DoctorBookings/patient-files/previous";

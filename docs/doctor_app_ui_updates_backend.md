@@ -6,7 +6,11 @@ This file collects the backend changes needed for the current round of doctor-ap
 |---|---|---|---|
 | 1 | [Previous prescriptions on the call screen](#1-previous-prescriptions-on-the-call-screen) | 1 new endpoint | Done (backend + mobile) |
 | 2 | [Patient files (ملفات المرضى)](#2-patient-files-ملفات-المرضى) | 3 new endpoints | Done (backend + mobile) |
-| 3 | [Statistics (إحصائيات)](#3-statistics-إحصائيات) | 1 new endpoint | Waiting for backend (mobile done) |
+| 3 | [Statistics (إحصائيات)](#3-statistics-إحصائيات) | 1 new endpoint | Done (backend + mobile) |
+| 4 | [Account statement (كشوف الحساب)](#4-account-statement-كشوف-الحساب) | 1 new endpoint | Done (backend + mobile) |
+| 5 | [Scheduled bookings (الحجوزات المجدولة)](#5-scheduled-bookings-الحجوزات-المجدولة) | 1 new endpoint | Done on backend (not verified with real data yet) |
+| 6 | [Patient photo on the prescription screens](#6-patient-photo-on-the-prescription-screens) | 1 new field on 3 existing endpoints | Done (backend + mobile) |
+| 7 | [Patient joins only when the doctor is in the room](#7-patient-joins-only-when-the-doctor-is-in-the-room) | 1 new endpoint + 1 new field | Done on backend, mobile done (needs testing) |
 
 ---
 
@@ -228,7 +232,7 @@ Setup: doctor `D1`.
 
 **Screen:** Doctor app → home → quick action **إحصائيات**. The doctor picks a month and a year, taps **عرض**, and sees 11 numbers for that month. The screen opens on the current month and loads it right away.
 
-**Mobile status:** done. Until the endpoint exists, the screen shows a load error with a retry button.
+**Status:** done on backend and mobile.
 
 ### Endpoint: `GET /api/DoctorHome/statistics?month={1-12}&year={yyyy}`
 
@@ -297,3 +301,241 @@ Setup: doctor `D1`, November 2026.
 | 3 | `D1`: `GET statistics?month=13&year=2026` | 400 |
 | 4 | Another doctor: `GET statistics?month=11&year=2026` | Only that doctor's numbers, none of `D1`'s |
 
+---
+
+## 4. Account statement (كشوف الحساب)
+
+**Screen:** Doctor app → home → quick action **كشوف الحساب**. The doctor picks a year and a month (no "show" button: picking loads right away) and sees four totals and a table of that month's bookings. The screen opens on the current month. A download button exports the loaded month as a PDF on the device (no backend work for the PDF).
+
+**Status:** done on backend and mobile.
+
+### Endpoint: `GET /api/DoctorHome/account-statement?month={1-12}&year={yyyy}`
+
+- **Auth:** the doctor's bearer token, the same as the other `DoctorHome` endpoints.
+- **`month`:** 1 to 12. **`year`:** four digits. Both are required.
+- **Time zone:** group bookings by their start time in Egypt time (`Africa/Cairo`), the same as section 3.
+- A month with no bookings returns 200 with every total `0` and `bookings: []`.
+
+```json
+{
+  "success": true,
+  "message": "Account statement fetched successfully",
+  "data": {
+    "doctorName": "أحمد محمود",
+    "currency": "EGP",
+    "bookingsCount": 8,
+    "bookingsValue": 3950,
+    "transferredAmount": 2850,
+    "dueAmount": 1100,
+    "bookings": [
+      {
+        "bookingId": "6745f0c2a1b2c3d4e5f60718",
+        "date": "2026-11-18T16:00:00Z",
+        "patientName": "محمد علي",
+        "consultationFee": 500,
+        "transferredAmount": 500,
+        "dueAmount": 0,
+        "paymentMethod": "bank"
+      },
+      {
+        "bookingId": "6745f0c2a1b2c3d4e5f60719",
+        "date": "2026-11-15T14:30:00Z",
+        "patientName": "خالد حسن",
+        "consultationFee": 600,
+        "transferredAmount": 0,
+        "dueAmount": 600,
+        "paymentMethod": "wallet"
+      }
+    ]
+  }
+}
+```
+
+Everything is for the requested month only, and for the calling doctor only.
+
+| Field | Shown as | Type | Meaning |
+|---|---|---|---|
+| `doctorName` | under the title, as "د. …" | string | The calling doctor's name, without the `د.` prefix. |
+| `currency` | "ج.م" under each amount | string | Currency of every amount, e.g. `"EGP"`. |
+| `bookingsCount` | عدد الحجوزات | int | Number of rows in `bookings`. |
+| `bookingsValue` | قيمة الحجوزات | number | Sum of `consultationFee` over `bookings`. |
+| `transferredAmount` | المحول على الحساب | number | Sum of `transferredAmount` over `bookings`. |
+| `dueAmount` | المستحق | number | Sum of `dueAmount` over `bookings`. |
+| `bookings` | تفاصيل الحجوزات | array | One row per **paid** booking (paid `onlineExamination`, not refunded, not cancelled). Free follow-ups are left out because they carry no money. Newest first. |
+| `bookings[].bookingId` | — | string | The booking's id. |
+| `bookings[].date` | التاريخ ("18/11") | ISO 8601 UTC | The booking's start time. |
+| `bookings[].patientName` | اسم المريض | string | The patient's full name. |
+| `bookings[].consultationFee` | قيمة الكشف | number | What the patient paid for this booking. |
+| `bookings[].transferredAmount` | المحول على الحساب | number | The part of this booking already paid out to the doctor's bank account. |
+| `bookings[].dueAmount` | المستحق (highlighted when > 0) | number | The part of this booking still owed to the doctor. |
+| `bookings[].paymentMethod` | وسيلة السداد | string | One of `"bank"`, `"instapay"`, `"wallet"` (lowercase). Anything else shows as "-". |
+
+> **Please confirm or correct:** in the design, `transferredAmount + dueAmount = consultationFee` on every row, so we read them as "already paid out to the doctor" and "not paid out yet". If the platform takes a commission, tell us whether these two amounts are before or after it, and whether you'd rather send a separate `commission` field.
+
+**Errors:**
+
+| Case | Result |
+|---|---|
+| `month` missing or outside 1–12, or `year` missing or not 4 digits | **400** with the usual error body |
+
+### Test cases
+Setup: doctor `D1`, November 2026.
+- `P1`: paid examination, 500 EGP by bank card on Nov 18, already paid out to `D1`.
+- `P2`: paid examination, 600 EGP by wallet on Nov 15, not paid out yet.
+- `P3`: free follow-up on Nov 12.
+- `P4`: paid examination, 400 EGP on Nov 10, refunded.
+
+| # | Request | Expected |
+|---|---|---|
+| 1 | `D1`: `GET account-statement?month=11&year=2026` | `bookingsCount` 2, `bookingsValue` 1100, `transferredAmount` 500, `dueAmount` 600; `bookings` = `P1` (Nov 18, `bank`, 500/500/0) then `P2` (Nov 15, `wallet`, 600/0/600) |
+| 2 | `D1`: `GET account-statement?month=10&year=2026` (no activity) | 200, totals `0`, `bookings` `[]` |
+| 3 | `D1`: `GET account-statement?month=0&year=2026` | 400 |
+| 4 | Another doctor: `GET account-statement?month=11&year=2026` | Only that doctor's bookings, none of `D1`'s |
+
+---
+
+## 5. Scheduled bookings (الحجوزات المجدولة)
+
+**Screen:** Doctor app → home → quick action **الحجوزات المجدولة**. The doctor sees their upcoming bookings grouped by day ("السبت 22 نوفمبر 2026"). Each row shows the patient's photo, name, age, **booking time**, country and booking type (كشف / استشارة). There is a search by patient name and a "نوع الكشف" filter (the filter runs on the phone, no backend work).
+
+**Status:** done on backend and mobile.
+
+### Endpoint: `GET /api/DoctorBookings/scheduled?search={text}`
+
+- **Auth:** the doctor's bearer token, the same as the other `DoctorBookings` endpoints.
+- **`search`:** optional. Same rules as section 2 (case-insensitive "contains" on the patient's name; empty or missing = everyone).
+- Returns the calling doctor's **upcoming** bookings only: start time now or later, not cancelled, not refunded, not completed. Both paid examinations and free follow-ups.
+- Sorted by `startsAt`, earliest first. No paging.
+- No upcoming bookings returns 200 with `data: []`.
+
+```json
+{
+  "success": true,
+  "message": "Scheduled bookings fetched successfully",
+  "data": [
+    {
+      "bookingId": "6745f0c2a1b2c3d4e5f60718",
+      "startsAt": "2026-11-22T16:00:00Z",
+      "type": "onlineExamination",
+      "patient": {
+        "name": "احمد محمد السعيد",
+        "profileImage": "https://.../photo.jpg",
+        "age": 50,
+        "country": "مصر"
+      }
+    }
+  ]
+}
+```
+
+| Field | Shown as | Type | Meaning |
+|---|---|---|---|
+| `bookingId` | — | string | The booking's id. |
+| `startsAt` | day header + booking time ("09:00 م") | ISO 8601 UTC | The booking's start time. The phone groups by day in device time. |
+| `type` | نوع الكشف | string | `"onlineExamination"` (كشف) or `"freeFollowUpConsultation"` (استشارة), the same values as the bookings screen. |
+| `patient.name` | name | string | The patient's full name. |
+| `patient.profileImage` | photo | string or null | Null or empty = no photo. |
+| `patient.age` | العمر | int or null | In years; null when there is no birth date. |
+| `patient.country` | البلد | string | Arabic country name, the same as section 2b. |
+
+### Test cases
+Setup: doctor `D1`, now = Nov 22, 2026 12:00.
+- `B1`: احمد, examination, Nov 22 18:00.
+- `B2`: أسامة, follow-up, Nov 23 17:00.
+- `B3`: كريم, examination, Nov 21 (past).
+- `B4`: عبدالله, examination, Nov 24, cancelled.
+
+| # | Request | Expected |
+|---|---|---|
+| 1 | `D1`: `GET scheduled` | `B1` then `B2` (`B2` has `type` `freeFollowUpConsultation`) |
+| 2 | `D1`: `GET scheduled?search=أسامة` | `B2` only |
+| 3 | Doctor with no upcoming bookings | 200, `data` `[]` |
+| 4 | Another doctor: `GET scheduled` | None of `D1`'s bookings |
+
+---
+
+## 6. Patient photo on the prescription screens
+
+**Screens:** the patient card on two screens now shows the patient's photo in a circle. When there is no photo, it shows the first letter of the name.
+- **كتابة الروشتة** (video call → كتابة الروشتة).
+- **روشتات المريض**, opened from **الروشتات القديمة** on the call screen (section 1) and from **الروشتات** in **ملفات المرضى القدامى** (section 2c).
+
+**Mobile status:** done. Until the fields are sent, the cards show the first letter.
+
+Every new field is the patient's photo URL, the same one sent as `profileImage` in `GET /DoctorBookings/bookings` and the patient files endpoints. It is `null` when the patient has no photo. Nothing else in these endpoints changes.
+
+### 6a. Add `patientProfileImage` to `GET /api/DoctorBookings/bookings/patient-access?bookingId={id}`
+
+The app calls this when the call screen opens and takes `patientName` from it for the **كتابة الروشتة** card. Add the photo next to it.
+
+```json
+{
+  "success": true,
+  "data": {
+    "patientId": "p_77",
+    "patientName": "أشرف السيد أمين",
+    "patientProfileImage": "https://.../p77.jpg",
+    "accessExpiresAt": "2026-11-26T10:00:00+02:00",
+    "modulePermissions": [ ... ]
+  }
+}
+```
+
+### 6b. Add `profileImage` to `data.patient` in sections 1 and 2c
+
+Both endpoints below fill the **روشتات المريض** card from `data.patient`. Add `profileImage` to that object in both:
+- `GET /api/DoctorBookings/bookings/previous-prescriptions?bookingId={id}` (section 1)
+- `GET /api/DoctorBookings/patient-files/prescriptions?patientId={id}` (section 2c)
+
+```json
+"patient": {
+  "name": "أشرف السيد أمين",
+  "profileImage": "https://.../p77.jpg",
+  "age": 51,
+  "country": "مصر"
+}
+```
+
+| Field | Endpoint | Type |
+|---|---|---|
+| `patientProfileImage` | `patient-access` | string or `null` |
+| `patient.profileImage` | `previous-prescriptions`, `patient-files/prescriptions` | string or `null` |
+
+### Test cases
+
+| # | Request | Expected |
+|---|---|---|
+| 1 | `patient-access` for a booking whose patient has a photo | `patientProfileImage` is that photo's URL |
+| 2 | `previous-prescriptions` and `patient-files/prescriptions` for that same patient | `data.patient.profileImage` is the same URL |
+| 3 | The three requests for a patient with no photo | The photo field is `null` in all three |
+
+---
+
+## 7. Patient joins only when the doctor is in the room
+
+**Screen:** Patient app → booking → **الكشف** (room screen). The **دخول إلى الكشف** button no longer depends on the appointment time. It is enabled only while the doctor is inside the Jitsi room, which lets the patient join early when the doctor starts early. While the doctor is not in, the card says the doctor is busy and the button turns on by itself when they join.
+
+**Status:** done on backend. Mobile done, needs end-to-end testing.
+
+### 7a. New: `POST /api/Video/presence?appointmentId={id}&state={joined|heartbeat|left}`
+
+- Doctor only. The patient and participants get 403.
+- `joined` and `heartbeat` set `lastDoctorPresenceAt = now`. `left` clears it.
+- The doctor app sends `joined` when the doctor enters the Jitsi room, `heartbeat` every 20 seconds while inside, and `left` when they leave the room or close the call screen.
+
+### 7b. New field `isDoctorInRoom` on every meeting response
+
+Returned by `GET /api/Video?appointmentId=`, `POST create`, `POST start` and `POST end` (all use `ToMeetingResponse`). It is computed at request time: `true` only if `status == started` and the last `joined`/`heartbeat` was less than 45 seconds ago. If the doctor app crashes or loses connection, it turns `false` by itself.
+
+The patient's room screen calls `GET /api/Video` every 10 seconds and enables the button while `isDoctorInRoom` is `true`. A 404 (the doctor hasn't created the meeting yet) counts as `false`.
+
+### Test cases
+
+| # | Steps | Expected `isDoctorInRoom` |
+|---|---|---|
+| 1 | Doctor calls `start`, then `presence?state=joined`; patient calls `GET /Video` | `true` |
+| 2 | Doctor sends `left`; patient calls `GET` | `false`, status still `started` |
+| 3 | Doctor sends `joined`, then nothing for 60 seconds; patient calls `GET` | `false` |
+| 4 | Doctor sends `heartbeat` every 20 seconds for 2 minutes; patient calls `GET` | `true` the whole time |
+| 5 | Doctor calls `end`; patient calls `GET` | `false`, status `ended` |
+| 6 | Patient calls `POST /presence` | 403 |

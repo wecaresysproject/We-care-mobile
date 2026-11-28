@@ -190,7 +190,9 @@ class Routes {
       '/doctorPreviousPrescriptionsView';
   static const doctorPrescriptionCopyView = '/doctorPrescriptionCopyView';
   static const doctorPatientFilesView = '/doctorPatientFilesView';
+  static const doctorScheduledBookingsView = '/doctorScheduledBookingsView';
   static const doctorStatisticsView = '/doctorStatisticsView';
+  static const doctorAccountStatementView = '/doctorAccountStatementView';
   static const doctorBasicDataView = '/doctorBasicDataView';
   static const doctorBasicDataFormView = '/doctorBasicDataFormView';
   static const medicalSpecialtyFormView = '/medicalSpecialtyFormView';

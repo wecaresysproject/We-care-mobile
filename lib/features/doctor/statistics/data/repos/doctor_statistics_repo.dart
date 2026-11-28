@@ -1,8 +1,6 @@
-import 'package:dio/dio.dart';
 import 'package:we_care/core/networking/api_error_handler.dart';
 import 'package:we_care/core/networking/api_result.dart';
 import 'package:we_care/features/doctor/doctor_services.dart';
-import 'package:we_care/features/doctor/statistics/data/doctor_statistics_dev_mock.dart';
 import 'package:we_care/features/doctor/statistics/data/models/doctor_statistics_model.dart';
 
 /// "إحصائيات" (docs/doctor_app_ui_updates_backend.md, section 3).
@@ -25,14 +23,6 @@ class DoctorStatisticsRepo {
         ),
       );
     } catch (error) {
-      // TODO(statistics): remove with DoctorStatisticsDevMock.
-      if (DoctorStatisticsDevMock.enabled &&
-          error is DioException &&
-          error.response?.statusCode == 404) {
-        return ApiResult.success(
-          DoctorStatisticsDevMock.build(month: month, year: year),
-        );
-      }
       return ApiResult.failure(ApiErrorHandler.handle(error));
     }
   }

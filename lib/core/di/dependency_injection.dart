@@ -72,6 +72,10 @@ import 'package:we_care/features/doctor/prescription/logic/cubit/prescription_xr
 import 'package:we_care/features/doctor/prescription/logic/cubit/previous_prescriptions_cubit.dart';
 import 'package:we_care/features/doctor/patient_files/data/repos/patient_files_repo.dart';
 import 'package:we_care/features/doctor/patient_files/logic/patient_files_cubit.dart';
+import 'package:we_care/features/doctor/scheduled_bookings/data/repos/scheduled_bookings_repo.dart';
+import 'package:we_care/features/doctor/scheduled_bookings/logic/scheduled_bookings_cubit.dart';
+import 'package:we_care/features/doctor/account_statement/data/repos/account_statement_repo.dart';
+import 'package:we_care/features/doctor/account_statement/logic/account_statement_cubit.dart';
 import 'package:we_care/features/doctor/statistics/data/repos/doctor_statistics_repo.dart';
 import 'package:we_care/features/doctor/statistics/logic/doctor_statistics_cubit.dart';
 import 'package:we_care/features/doctor/video_call/logic/cubit/doctor_video_call_cubit.dart';
@@ -634,6 +638,12 @@ void setupAppCubits() {
   getIt.registerFactory<DoctorStatisticsCubit>(
     () => DoctorStatisticsCubit(getIt<DoctorStatisticsRepo>()),
   );
+  getIt.registerFactory<AccountStatementCubit>(
+    () => AccountStatementCubit(getIt<AccountStatementRepo>()),
+  );
+  getIt.registerFactory<ScheduledBookingsCubit>(
+    () => ScheduledBookingsCubit(getIt<ScheduledBookingsRepo>()),
+  );
   getIt.registerFactory<PatientFilesCubit>(
     () => PatientFilesCubit(getIt<PatientFilesRepo>()),
   );
@@ -1042,6 +1052,12 @@ void setupAppRepos() {
   );
   getIt.registerLazySingleton<DoctorStatisticsRepo>(
     () => DoctorStatisticsRepo(getIt<DoctorServices>()),
+  );
+  getIt.registerLazySingleton<AccountStatementRepo>(
+    () => AccountStatementRepo(getIt<DoctorServices>()),
+  );
+  getIt.registerLazySingleton<ScheduledBookingsRepo>(
+    () => ScheduledBookingsRepo(getIt<DoctorServices>()),
   );
   getIt.registerLazySingleton<PatientFilesRepo>(
     () => PatientFilesRepo(getIt<DoctorServices>()),

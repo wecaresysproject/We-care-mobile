@@ -36,9 +36,13 @@ class PrescriptionPatientModel {
     required this.name,
     required this.age,
     required this.country,
+    this.profileImage,
   });
 
   final String name;
+
+  /// Null when the patient has no photo.
+  final String? profileImage;
 
   /// In years; null when the patient has no birth date.
   final int? age;
@@ -49,6 +53,10 @@ class PrescriptionPatientModel {
         name: json['name']?.toString().trim() ?? '',
         age: (json['age'] as num?)?.toInt(),
         country: json['country']?.toString().trim() ?? '',
+        profileImage: switch (json['profileImage']?.toString().trim()) {
+          final url? when url.isNotEmpty => url,
+          _ => null,
+        },
       );
 }
 

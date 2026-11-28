@@ -8,6 +8,7 @@ import 'package:we_care/core/global/theming/color_manager.dart';
 import 'package:we_care/core/routing/routes.dart';
 import 'package:we_care/features/doctor/prescription/data/models/previous_prescription_model.dart';
 import 'package:we_care/features/doctor/prescription/logic/cubit/previous_prescriptions_cubit.dart';
+import 'package:we_care/features/doctor/shared/widgets/patient_photo_avatar_widget.dart';
 
 /// "روشتات المريض" — opened from "الروشتات القديمة" on the call screen.
 /// Lists what the doctor wrote for this patient in earlier bookings; "عرض
@@ -152,45 +153,59 @@ class _PatientCard extends StatelessWidget {
         color: const Color(0xFFEDF4FE),
         borderRadius: BorderRadius.circular(16.r),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Text(
-            patient.name.isEmpty ? "المريض" : patient.name,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.font16BlackSemiBold.copyWith(
-              fontWeight: FontWeight.w700,
-              color: AppColorsManager.prescriptionTitleColor,
-            ),
+          PatientPhotoAvatarWidget(
+            name: patient.name,
+            imageUrl: patient.profileImage,
           ),
-          if (details.isNotEmpty) ...[
-            verticalSpacing(6),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 18.w,
-              runSpacing: 4.h,
+          horizontalSpacing(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (icon, label) in details)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                Text(
+                  patient.name.isEmpty ? "المريض" : patient.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.font16BlackSemiBold.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColorsManager.prescriptionTitleColor,
+                  ),
+                ),
+                if (details.isNotEmpty) ...[
+                  verticalSpacing(6),
+                  Wrap(
+                    spacing: 18.w,
+                    runSpacing: 4.h,
                     children: [
-                      Icon(
-                        icon,
-                        size: 15.r,
-                        color: AppColorsManager.prescriptionActionBlue,
-                      ),
-                      horizontalSpacing(4),
-                      Text(
-                        label,
-                        style: AppTextStyles.font14blackWeight400.copyWith(
-                          fontSize: 12.sp,
-                          color: AppColorsManager.prescriptionSubtitleColor,
+                      for (final (icon, label) in details)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              icon,
+                              size: 15.r,
+                              color: AppColorsManager.prescriptionActionBlue,
+                            ),
+                            horizontalSpacing(4),
+                            Text(
+                              label,
+                              style:
+                                  AppTextStyles.font14blackWeight400.copyWith(
+                                fontSize: 12.sp,
+                                color:
+                                    AppColorsManager.prescriptionSubtitleColor,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
                     ],
                   ),
+                ],
               ],
             ),
-          ],
+          ),
         ],
       ),
     );

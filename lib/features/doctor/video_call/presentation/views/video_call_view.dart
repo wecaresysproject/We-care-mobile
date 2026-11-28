@@ -22,6 +22,7 @@ import 'package:we_care/features/doctor/video_call/presentation/views/widgets/vi
 import 'package:we_care/features/doctor/video_call/presentation/views/widgets/video_call_stage_widget.dart';
 import 'package:we_care/features/online_doctor/data/models/call_participant_role.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/jitsi_meeting_view.dart';
+import 'package:we_care/features/online_doctor/call_audio_output.dart';
 import 'package:we_care/features/online_doctor/video_call_logger.dart';
 import 'package:we_care/generated/l10n.dart';
 
@@ -54,8 +55,8 @@ class _VideoCallViewState extends State<VideoCallView> {
   bool _isMicOn = true;
   bool _isCameraOn = true;
 
-  // Local UI toggle only — a web page cannot switch the audio output on
-  // mobile.
+  /// Loudspeaker vs earpiece — set natively by [CallAudioOutput] once
+  /// inside the room.
   bool _isSpeakerOn = true;
 
   /// Guards against a second end request while one is in flight.
@@ -135,6 +136,7 @@ class _VideoCallViewState extends State<VideoCallView> {
     _callTicker?.cancel();
     // Never leave the patient's file open once the call screen is gone.
     if (CareContextManager.isDoctorAccess) CareContextManager.exit();
+    CallAudioOutput.reset();
     VideoCallLogger.info(
       'doctor call screen closed → joined=$_isJoined elapsed=$_elapsedLabel',
     );
@@ -173,6 +175,10 @@ class _VideoCallViewState extends State<VideoCallView> {
           (_) => setState(() => _elapsed += const Duration(seconds: 1)),
         );
         setState(() => _isJoined = true);
+        // WebRTC sets up the call audio on joining — route it after that.
+        CallAudioOutput.setSpeakerOn(_isSpeakerOn);
+        // Lets the patient in (`isDoctorInRoom`).
+        context.read<DoctorVideoCallCubit>().markDoctorJoined();
         _refreshPatientPresence();
       case 'participantJoined':
       case 'participantLeft':
@@ -197,6 +203,7 @@ class _VideoCallViewState extends State<VideoCallView> {
   /// Jitsi also leaves the room when the connection drops, then reloads and
   /// joins again on its own — only a hangup closes the screen.
   void _onConferenceLeft() {
+    context.read<DoctorVideoCallCubit>().markDoctorLeft();
     if (_isHangingUp) {
       _closeScreen();
       return;
@@ -215,6 +222,11 @@ class _VideoCallViewState extends State<VideoCallView> {
     );
     if (!mounted) return;
     setState(() => _isPatientInRoom = isPatientInRoom);
+  }
+
+  void _toggleSpeaker() {
+    setState(() => _isSpeakerOn = !_isSpeakerOn);
+    CallAudioOutput.setSpeakerOn(_isSpeakerOn);
   }
 
   void _runJitsiCommand(String command) {
@@ -349,8 +361,7 @@ class _VideoCallViewState extends State<VideoCallView> {
                       isSpeakerOn: _isSpeakerOn,
                       onMicPressed: () => _runJitsiCommand('toggleAudio'),
                       onCameraPressed: () => _runJitsiCommand('toggleVideo'),
-                      onSpeakerPressed: () =>
-                          setState(() => _isSpeakerOn = !_isSpeakerOn),
+                      onSpeakerPressed: _toggleSpeaker,
                       onEndCallPressed: _onEndCallPressed,
                     ),
                   );
@@ -359,7 +370,7 @@ class _VideoCallViewState extends State<VideoCallView> {
             ),
             Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 20.h),
+              padding: EdgeInsets.fromLTRB(12.w, 10.h, 12.w, 8.h),
               decoration: BoxDecoration(
                 color: AppColorsManager.videoCallSheetBackground,
                 borderRadius: BorderRadius.only(
@@ -398,6 +409,7 @@ class _VideoCallViewState extends State<VideoCallView> {
                     arguments: DoctorPrescriptionViewArgs(
                       bookingId: widget.appointmentId,
                       patientName: _patientAccess?.patientName,
+                      patientImageUrl: _patientAccess?.patientProfileImage,
                     ),
                   ),
                   onPreviousPrescriptionsTap: () =>

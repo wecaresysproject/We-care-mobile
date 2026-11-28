@@ -35,12 +35,12 @@ class VideoCallActionTileWidget extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14.r),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 16.h),
+          padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 8.h),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SvgPicture.asset(iconAssetPath, width: 24.w, height: 24.h),
-              SizedBox(height: 8.h),
+              SizedBox(height: 4.h),
               Text(
                 label,
                 textAlign: TextAlign.center,
@@ -50,8 +50,6 @@ class VideoCallActionTileWidget extends StatelessWidget {
                   color: iconColor,
                 ),
               ),
-              SizedBox(height: 6.h),
-              Icon(Icons.arrow_forward, size: 14.r, color: iconColor),
             ],
           ),
         ),

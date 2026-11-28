@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:we_care/features/online_doctor/presentation/views/examination_call_view.dart';
 import 'package:we_care/core/di/dependency_injection.dart';
 import 'package:we_care/core/global/Helpers/app_toasts.dart';
 import 'package:we_care/core/routing/routes.dart';
@@ -48,7 +49,10 @@ class ConsultationCallLauncher {
     roomResult.when(
       success: (room) => navigator.pushNamed(
         Routes.examinationCallView,
-        arguments: room.booking,
+        arguments: ExaminationCallArgs(
+          booking: room.booking,
+          questions: room.questions,
+        ),
       ),
       failure: (error) => showError(error.errors.first),
     );

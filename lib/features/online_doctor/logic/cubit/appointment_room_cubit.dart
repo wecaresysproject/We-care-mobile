@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:we_care/core/global/Helpers/app_enums.dart';
@@ -15,6 +17,48 @@ class AppointmentRoomCubit extends Cubit<AppointmentRoomState> {
 
   /// الموعد اللى الغرفة مفتوحة عليه — طلبات الأسئلة بتتبعت عليه.
   String _bookingId = '';
+
+  /// كل قد إيه بنسأل الطبيب دخل ولا لأ.
+  static const _doctorPresencePollInterval = Duration(seconds: 10);
+  Timer? _doctorPresenceTimer;
+  bool _isWatchingDoctor = false;
+
+  /// بيسأل كل [_doctorPresencePollInterval] الطبيب جوه الغرفة ولا لأ —
+  /// زرار الدخول بيتفعل بس وهو جوه، وبيتقفل تانى لو خرج.
+  void watchDoctorPresence(String bookingId) {
+    _bookingId = bookingId;
+    _isWatchingDoctor = true;
+    _doctorPresenceTimer?.cancel();
+    _checkDoctorPresence();
+  }
+
+  /// بيوقف السؤال — وقت ما المريض جوه المكالمة.
+  void stopWatchingDoctorPresence() {
+    _isWatchingDoctor = false;
+    _doctorPresenceTimer?.cancel();
+  }
+
+  Future<void> _checkDoctorPresence() async {
+    final result =
+        await _onlineDoctorRepo.getVideoMeeting(appointmentId: _bookingId);
+    if (isClosed || !_isWatchingDoctor) return;
+    result.when(
+      // 404 (الطبيب لسه منشأش الاجتماع) بيرجع null.
+      success: (meeting) => emit(
+        state.copyWith(isDoctorInRoom: meeting?.isDoctorInRoom ?? false),
+      ),
+      // فشل مؤقت — بنسيب آخر حالة لحد المحاولة الجاية.
+      failure: (_) {},
+    );
+    _doctorPresenceTimer =
+        Timer(_doctorPresencePollInterval, _checkDoctorPresence);
+  }
+
+  @override
+  Future<void> close() {
+    stopWatchingDoctorPresence();
+    return super.close();
+  }
 
   Future<void> getAppointmentRoom(String bookingId) async {
     _bookingId = bookingId;

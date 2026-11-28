@@ -14,10 +14,14 @@ class QuickActionsGridWidget extends StatelessWidget {
       children: [
         _QuickActionsRow(
           children: [
-            const QuickActionTileWidget(
+            QuickActionTileWidget(
               iconAssetPath:
                   'assets/images/doctor_action_scheduled_bookings.png',
               label: 'الحجوزات\nالمجدولة',
+              onTap: () => Navigator.pushNamed(
+                context,
+                Routes.doctorScheduledBookingsView,
+              ),
             ),
             QuickActionTileWidget(
               iconAssetPath: 'assets/images/doctor_action_patient_files.png',
@@ -41,10 +45,14 @@ class QuickActionsGridWidget extends StatelessWidget {
               iconAssetPath: 'assets/images/doctor_action_patient_messages.png',
               label: 'رسائل المرضى',
             ),
-            const QuickActionTileWidget(
+            QuickActionTileWidget(
               iconAssetPath:
                   'assets/images/doctor_action_account_statements.png',
               label: 'كشوف الحساب',
+              onTap: () => Navigator.pushNamed(
+                context,
+                Routes.doctorAccountStatementView,
+              ),
             ),
             QuickActionTileWidget(
               iconAssetPath: 'assets/images/doctor_action_statistics.png',

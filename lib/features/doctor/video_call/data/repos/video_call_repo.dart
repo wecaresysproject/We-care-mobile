@@ -45,6 +45,23 @@ class VideoCallRepo {
     }
   }
 
+  /// Tells the backend whether the doctor is inside the Jitsi room, which
+  /// is what lets the patient in (`isDoctorInRoom`).
+  Future<ApiResult<void>> sendPresence(
+    String appointmentId,
+    DoctorPresenceState state,
+  ) async {
+    try {
+      await _doctorServices.sendVideoMeetingPresence(appointmentId, state.name);
+      return const ApiResult.success(null);
+    } catch (error) {
+      return ApiResult.failure(ApiErrorHandler.handle(error));
+    }
+  }
+
   VideoMeetingModel _meetingFromResponse(dynamic response) =>
       VideoMeetingModel.fromJson(response['data'] as Map<String, dynamic>);
 }
+
+/// `state` of `POST /Video/presence`.
+enum DoctorPresenceState { joined, heartbeat, left }

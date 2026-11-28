@@ -8,20 +8,37 @@ import 'package:we_care/core/global/Helpers/functions.dart';
 import 'package:we_care/core/global/theming/app_text_styles.dart';
 import 'package:we_care/core/global/theming/color_manager.dart';
 import 'package:we_care/core/routing/routes.dart';
+import 'package:we_care/features/online_doctor/data/models/appointment_room_model.dart';
 import 'package:we_care/features/online_doctor/data/models/booking_model.dart';
 import 'package:we_care/features/online_doctor/data/models/call_participant_role.dart';
 import 'package:we_care/features/online_doctor/logic/cubit/examination_call_cubit.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/call_screen_widgets.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/jitsi_meeting_view.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/online_doctor_theme.dart';
+import 'package:we_care/features/online_doctor/call_audio_output.dart';
 import 'package:we_care/features/online_doctor/video_call_logger.dart';
+
+/// arguments شاشة المكالمة — الحجز وأسئلة المريض اللى كتبها فى غرفة الانتظار.
+class ExaminationCallArgs {
+  const ExaminationCallArgs({required this.booking, this.questions = const []});
+
+  final BookingModel booking;
+  final List<RoomQuestionModel> questions;
+}
 
 /// شاشة مكالمة الكشف — فيديو Jitsi جوه WebView، شريط الحالة والمؤقت فوق،
 /// أزرار التحكم فى المكالمة، وكارتى "ملفى الطبى" و"أسئلتى للطبيب" تحت.
 class ExaminationCallView extends StatefulWidget {
-  const ExaminationCallView({super.key, required this.booking});
+  const ExaminationCallView({
+    super.key,
+    required this.booking,
+    this.questions = const [],
+  });
 
   final BookingModel booking;
+
+  /// الأسئلة اللى المريض كتبها قبل ما يدخل المكالمة — للعرض بس.
+  final List<RoomQuestionModel> questions;
 
   @override
   State<ExaminationCallView> createState() => _ExaminationCallViewState();
@@ -46,7 +63,8 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
   bool _isMicOn = true;
   bool _isCameraOn = true;
 
-  //! مكبر الصوت شكلى — صفحة الويب متقدرش تغيّر مخرج الصوت على الموبايل.
+  /// السماعة الكبيرة ولا سماعة الأذن — بيتظبط native من [CallAudioOutput]
+  /// بعد دخول الغرفة.
   bool _isSpeakerOn = true;
 
   /// المستخدم طلب الخروج — `videoConferenceLeft` ساعتها يقفل الشاشة بدل ما
@@ -68,6 +86,7 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
   @override
   void dispose() {
     _callTicker?.cancel();
+    CallAudioOutput.reset();
     VideoCallLogger.info(
       'call screen closed → joined=$_isJoined elapsed=$_elapsedLabel',
     );
@@ -111,6 +130,8 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
           (_) => setState(() => _elapsed += const Duration(seconds: 1)),
         );
         setState(() => _isJoined = true);
+        // الـ WebRTC بيجهز صوت المكالمة مع الدخول — بنحوّل المخرج بعدها.
+        CallAudioOutput.setSpeakerOn(_isSpeakerOn);
         _refreshRemoteParticipants();
       case 'participantJoined':
       case 'participantLeft':
@@ -175,6 +196,11 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
     _closeScreen();
   }
 
+  void _toggleSpeaker() {
+    setState(() => _isSpeakerOn = !_isSpeakerOn);
+    CallAudioOutput.setSpeakerOn(_isSpeakerOn);
+  }
+
   void _runJitsiCommand(String command) {
     if (!_isJoined) return;
     _jitsiController.runCommand(command);
@@ -208,10 +234,21 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
   void _onMedicalFilePressed() =>
       Navigator.of(context).pushNamed(Routes.medicalCategoriesTypesView);
 
-  //! أسئلة المستخدم أثناء المكالمة هتتفعل مع ربط الغرفة.
-
-  void _onQuestionsPressed() =>
-      _showMessage("مراجعة أسئلتك أثناء $_typeName ستتوفر قريباً");
+  /// بيعرض الأسئلة فى bottom sheet فوق المكالمة من غير ما تتقطع.
+  void _onQuestionsPressed() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      builder: (_) => _QuestionsSheet(
+        questions: widget.questions,
+        typeName: _typeName,
+      ),
+    );
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
@@ -353,9 +390,7 @@ class _ExaminationCallViewState extends State<ExaminationCallView> {
                                   _runJitsiCommand('toggleAudio'),
                               onCameraPressed: () =>
                                   _runJitsiCommand('toggleVideo'),
-                              onSpeakerPressed: () => setState(
-                                () => _isSpeakerOn = !_isSpeakerOn,
-                              ),
+                              onSpeakerPressed: _toggleSpeaker,
                               onEndCallPressed: _onEndCallPressed,
                             ),
                           ),
@@ -392,7 +427,7 @@ class _CallBottomPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 0),
+      padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 0),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
@@ -400,7 +435,7 @@ class _CallBottomPanel extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.only(bottom: 10.h),
+          padding: EdgeInsets.only(bottom: 6.h),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +472,7 @@ class _CallBottomPanel extends StatelessWidget {
   }
 }
 
-/// كارت اختصار واحد فى لوحة المكالمة — أيقونة وعنوان ووصف وسهم.
+/// كارت اختصار واحد فى لوحة المكالمة — أيقونة وعنوان ووصف.
 class _CallShortcutCard extends StatelessWidget {
   const _CallShortcutCard({
     required this.title,
@@ -464,19 +499,19 @@ class _CallShortcutCard extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(18.r),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 14.h),
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
           child: Column(
             children: [
               Container(
-                width: 44.w,
-                height: 44.w,
+                width: 38.w,
+                height: 38.w,
                 decoration: BoxDecoration(
                   color: accentColor,
                   borderRadius: BorderRadius.circular(13.r),
                 ),
-                child: Icon(icon, size: 22.sp, color: Colors.white),
+                child: Icon(icon, size: 20.sp, color: Colors.white),
               ),
-              verticalSpacing(8),
+              verticalSpacing(6),
               Text(
                 title,
                 style: AppTextStyles.font14blackWeight400.copyWith(
@@ -495,22 +530,116 @@ class _CallShortcutCard extends StatelessWidget {
                   color: OnlineDoctorTheme.mutedText,
                 ),
               ),
-              const Spacer(),
-              verticalSpacing(8),
-              Container(
-                width: 28.w,
-                height: 28.w,
-                decoration: BoxDecoration(
-                  color: accentColor.withAlpha(30),
-                  shape: BoxShape.circle,
-                ),
-                // سهم "التقدم" فى الـ RTL بيشاور شمال — ده جليف arrow_back.
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 15.sp,
-                  color: accentColor,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// قايمة أسئلة المريض للطبيب — قراءة بس أثناء المكالمة.
+class _QuestionsSheet extends StatelessWidget {
+  const _QuestionsSheet({required this.questions, required this.typeName});
+
+  final List<RoomQuestionModel> questions;
+  final String typeName;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 12.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: OnlineDoctorTheme.mutedText.withAlpha(60),
+                    borderRadius: BorderRadius.circular(4.r),
+                  ),
                 ),
               ),
+              verticalSpacing(14),
+              Text(
+                "أسئلتي للطبيب",
+                style: AppTextStyles.font16BlackSemiBold.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: OnlineDoctorTheme.headingColor,
+                ),
+              ),
+              verticalSpacing(12),
+              if (questions.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24.h),
+                  child: Text(
+                    "لم تقم بإضافة أسئلة قبل $typeName",
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.font12blackWeight400.copyWith(
+                      color: OnlineDoctorTheme.mutedText,
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: questions.length,
+                    separatorBuilder: (_, __) => verticalSpacing(8),
+                    itemBuilder: (_, index) => Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 10.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: OnlineDoctorTheme.questionsSurface,
+                        borderRadius: BorderRadius.circular(14.r),
+                        border: Border.all(
+                          color: OnlineDoctorTheme.questionsBorder,
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 24.w,
+                            height: 24.w,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: OnlineDoctorTheme.countdownSurface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              "${index + 1}",
+                              style:
+                                  AppTextStyles.font12blackWeight400.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: OnlineDoctorTheme.countdownAmber,
+                              ),
+                            ),
+                          ),
+                          horizontalSpacing(10),
+                          Expanded(
+                            child: Text(
+                              questions[index].text,
+                              style: AppTextStyles.font14blackWeight400
+                                  .copyWith(fontSize: 13.sp, height: 1.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
