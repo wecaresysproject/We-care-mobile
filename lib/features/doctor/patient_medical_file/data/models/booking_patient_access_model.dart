@@ -7,6 +7,7 @@ class BookingPatientAccessModel {
   const BookingPatientAccessModel({
     required this.patientId,
     required this.patientName,
+    this.patientProfileImage,
     required this.expiresAt,
     required this.modulePermissions,
   });
@@ -35,10 +36,14 @@ class BookingPatientAccessModel {
     return BookingPatientAccessModel(
       patientId: json['patientId']?.toString() ?? '',
       patientName: json['patientName'] as String? ?? '',
+      patientProfileImage: _imageUrl(json['patientProfileImage']),
       expiresAt: DateTime.tryParse(json['accessExpiresAt']?.toString() ?? ''),
       modulePermissions: modulePermissions,
     );
   }
+
+  static String? _imageUrl(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   /// `moduleName` carries the [MedicalModule] name, the same value the
   /// booking request sends in `dataAccessModules`.
@@ -56,6 +61,9 @@ class BookingPatientAccessModel {
 
   final String patientId;
   final String patientName;
+
+  /// Null when the patient has no photo.
+  final String? patientProfileImage;
   final DateTime? expiresAt;
   final List<ModulePermissionDto> modulePermissions;
 

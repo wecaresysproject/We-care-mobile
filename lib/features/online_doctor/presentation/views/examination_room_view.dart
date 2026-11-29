@@ -1,8 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:we_care/features/online_doctor/presentation/views/examination_call_view.dart';
 import 'package:we_care/core/Database/cach_helper.dart';
 import 'package:we_care/core/di/dependency_injection.dart';
 import 'package:we_care/core/global/Helpers/app_enums.dart';
@@ -35,8 +35,9 @@ class ExaminationRoomView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<AppointmentRoomCubit>(
-      create: (_) =>
-          getIt<AppointmentRoomCubit>()..getAppointmentRoom(booking.bookingId),
+      create: (_) => getIt<AppointmentRoomCubit>()
+        ..getAppointmentRoom(booking.bookingId)
+        ..watchDoctorPresence(booking.bookingId),
       child: _ExaminationRoomBody(booking: booking),
     );
   }
@@ -75,17 +76,23 @@ class _ExaminationRoomBodyState extends State<_ExaminationRoomBody> {
     }
   }
 
+  /// الدخول متاح بس لما الطبيب يكون جوه الاجتماع، مش بالوقت.
   Future<void> _onEnterRoomPressed() async {
-    //! bypass مؤقت لتجربة مكالمة الفيديو — فى الـ debug الدخول متاح قبل
-    //! الموعد. يتشال بعد ما التجربة تخلص.
-    if (kDebugMode || _booking.isTimeNow(DateTime.now())) {
-      await context.pushNamed(
-        Routes.examinationCallView,
-        arguments: _booking,
-      );
+    final cubit = context.read<AppointmentRoomCubit>();
+    if (cubit.state.isDoctorInRoom != true) {
+      _showMessage("الطبيب مشغول الآن، سيتم تفعيل الدخول فور انضمامه");
       return;
     }
-    _showMessage("يمكنك الدخول عند حلول موعد $_typeName");
+    // مفيش داعى نسأل عن الطبيب والمريض جوه المكالمة.
+    cubit.stopWatchingDoctorPresence();
+    await context.pushNamed(
+      Routes.examinationCallView,
+      arguments: ExaminationCallArgs(
+        booking: _booking,
+        questions: cubit.state.questions,
+      ),
+    );
+    if (mounted) cubit.watchDoctorPresence(_booking.bookingId);
   }
 
   Future<void> _onAddParticipantPressed() async {
@@ -251,10 +258,14 @@ class _ExaminationRoomBodyState extends State<_ExaminationRoomBody> {
                   physics: const BouncingScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
                   children: [
-                    _DoctorSummaryCard(booking: _booking),
+                    _DoctorSummaryCard(
+                      booking: _booking,
+                      isDoctorInRoom: roomState.isDoctorInRoom == true,
+                    ),
                     verticalSpacing(14),
                     _EnterRoomCard(
                       booking: _booking,
+                      isDoctorInRoom: roomState.isDoctorInRoom == true,
                       onEnterPressed: _onEnterRoomPressed,
                     ),
                     verticalSpacing(14),
@@ -378,9 +389,13 @@ class _ExaminationRoomAppBar extends StatelessWidget {
 /// كارت ملخص الطبيب والموعد — بيانات الطبيب فى البداية، وفى النهاية
 /// بادچ النوع والتاريخ والوقت وحالة الموعد.
 class _DoctorSummaryCard extends StatelessWidget {
-  const _DoctorSummaryCard({required this.booking});
+  const _DoctorSummaryCard({
+    required this.booking,
+    required this.isDoctorInRoom,
+  });
 
   final BookingModel booking;
+  final bool isDoctorInRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -491,7 +506,10 @@ class _DoctorSummaryCard extends StatelessWidget {
             ),
             SizedBox(
               width: 118.w,
-              child: _AppointmentSummaryBlock(booking: booking),
+              child: _AppointmentSummaryBlock(
+                booking: booking,
+                isDoctorInRoom: isDoctorInRoom,
+              ),
             ),
           ],
         ),
@@ -561,11 +579,16 @@ class _DoctorAvatar extends StatelessWidget {
   }
 }
 
-/// بادچ النوع والتاريخ والوقت وتحتهم "حالة الكشف" — "مجدول" أو "حان الوقت".
+/// بادچ النوع والتاريخ والوقت وتحتهم "حالة الكشف" — "مجدول" أو "حان الوقت"،
+/// أو "الطبيب متصل" لما يكون جوه الاجتماع.
 class _AppointmentSummaryBlock extends StatelessWidget {
-  const _AppointmentSummaryBlock({required this.booking});
+  const _AppointmentSummaryBlock({
+    required this.booking,
+    required this.isDoctorInRoom,
+  });
 
   final BookingModel booking;
+  final bool isDoctorInRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -629,27 +652,50 @@ class _AppointmentSummaryBlock extends StatelessWidget {
           style: detailStyle.copyWith(color: OnlineDoctorTheme.mutedText),
         ),
         verticalSpacing(5),
-        _StatusBadge(isTimeNow: isTimeNow),
+        _StatusBadge(isTimeNow: isTimeNow, isDoctorInRoom: isDoctorInRoom),
       ],
     );
   }
 }
 
-/// بادچ حالة الموعد — أخضر "مجدول" قبل الموعد، وأصفر "حان الوقت" فى وقته.
+/// بادچ حالة الموعد — أخضر "مجدول" قبل الموعد، وأصفر "حان الوقت" فى وقته،
+/// وأخضر "الطبيب متصل" لما الطبيب يكون جوه الاجتماع.
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.isTimeNow});
+  const _StatusBadge({required this.isTimeNow, required this.isDoctorInRoom});
 
   final bool isTimeNow;
+  final bool isDoctorInRoom;
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = isTimeNow
-        ? OnlineDoctorTheme.countdownSurface
-        : OnlineDoctorTheme.consultationSurface;
-    final contentColor = isTimeNow
-        ? OnlineDoctorTheme.countdownAmber
-        : OnlineDoctorTheme.consultationGreen;
+    if (isDoctorInRoom) {
+      return _badge(
+        icon: Icons.wifi_tethering_rounded,
+        label: "الطبيب متصل",
+        backgroundColor: OnlineDoctorTheme.consultationSurface,
+        contentColor: OnlineDoctorTheme.consultationGreen,
+      );
+    }
+    return _badge(
+      icon: isTimeNow
+          ? Icons.play_circle_outline_rounded
+          : Icons.check_circle_outline_rounded,
+      label: isTimeNow ? "حان الوقت" : "مجدول",
+      backgroundColor: isTimeNow
+          ? OnlineDoctorTheme.countdownSurface
+          : OnlineDoctorTheme.consultationSurface,
+      contentColor: isTimeNow
+          ? OnlineDoctorTheme.countdownAmber
+          : OnlineDoctorTheme.consultationGreen,
+    );
+  }
 
+  Widget _badge({
+    required IconData icon,
+    required String label,
+    required Color backgroundColor,
+    required Color contentColor,
+  }) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
       decoration: BoxDecoration(
@@ -659,16 +705,10 @@ class _StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isTimeNow
-                ? Icons.play_circle_outline_rounded
-                : Icons.check_circle_outline_rounded,
-            size: 13.sp,
-            color: contentColor,
-          ),
+          Icon(icon, size: 13.sp, color: contentColor),
           horizontalSpacing(4),
           Text(
-            isTimeNow ? "حان الوقت" : "مجدول",
+            label,
             style: AppTextStyles.font12blackWeight400.copyWith(
               fontSize: 11.sp,
               fontWeight: FontWeight.w700,
@@ -681,12 +721,17 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-/// كارت "جاهز للدخول إلى الكشف" — أيقونة الكاميرا وزرار الدخول
-/// وتنويه إن الدخول بيتفعل عند حلول الموعد.
+/// كارت الدخول — بيتفعل بس لما الطبيب يكون جوه الاجتماع ("الطبيب في
+/// انتظارك الآن")، وقبلها بيعرض إن الطبيب مشغول وإن الزرار هيتفعل لوحده.
 class _EnterRoomCard extends StatelessWidget {
-  const _EnterRoomCard({required this.booking, required this.onEnterPressed});
+  const _EnterRoomCard({
+    required this.booking,
+    required this.isDoctorInRoom,
+    required this.onEnterPressed,
+  });
 
   final BookingModel booking;
+  final bool isDoctorInRoom;
   final VoidCallback onEnterPressed;
 
   @override
@@ -695,11 +740,27 @@ class _EnterRoomCard extends StatelessWidget {
     final accentColor = booking.type.isExamination
         ? AppColorsManager.mainDarkBlue
         : OnlineDoctorTheme.consultationGreen;
+    final hasTimePassed = !booking.appointmentDateTime.isAfter(DateTime.now());
 
-    return Container(
+    final title = isDoctorInRoom
+        ? "الطبيب في انتظارك الآن"
+        : "الطبيب لم يبدأ $typeName بعد";
+    final subtitle = isDoctorInRoom
+        ? "اضغط على الزر للدخول إلى غرفة $typeName والتواصل مع الطبيب"
+        : "الطبيب مشغول حاليًا، وسيتم تفعيل زر الدخول تلقائيًا فور انضمامه";
+    final footer = isDoctorInRoom
+        ? "الطبيب بدأ $typeName، يمكنك الدخول الآن"
+        : hasTimePassed
+            ? "الطبيب تأخر قليلًا، برجاء الانتظار"
+            : "موعد $typeName ${booking.timeLabel}";
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
       padding: EdgeInsets.all(16.r),
       decoration: BoxDecoration(
-        color: OnlineDoctorTheme.bookingSurface,
+        color: isDoctorInRoom
+            ? OnlineDoctorTheme.consultationSurface
+            : OnlineDoctorTheme.bookingSurface,
         borderRadius: BorderRadius.circular(18.r),
       ),
       child: Column(
@@ -714,9 +775,13 @@ class _EnterRoomCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.videocam_rounded,
+                  isDoctorInRoom
+                      ? Icons.videocam_rounded
+                      : Icons.hourglass_top_rounded,
                   size: 30.sp,
-                  color: OnlineDoctorTheme.accentBlue,
+                  color: isDoctorInRoom
+                      ? OnlineDoctorTheme.consultationGreen
+                      : OnlineDoctorTheme.accentBlue,
                 ),
               ),
               horizontalSpacing(14),
@@ -725,7 +790,7 @@ class _EnterRoomCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "جاهز للدخول إلى $typeName",
+                      title,
                       style: AppTextStyles.font16BlackSemiBold.copyWith(
                         fontWeight: FontWeight.w700,
                         color: OnlineDoctorTheme.headingColor,
@@ -733,8 +798,7 @@ class _EnterRoomCard extends StatelessWidget {
                     ),
                     verticalSpacing(5),
                     Text(
-                      "اضغط على الزر للدخول إلى غرفة $typeName "
-                      "والتواصل مع الطبيب",
+                      subtitle,
                       style: AppTextStyles.font12blackWeight400.copyWith(
                         fontSize: 11.5.sp,
                         height: 1.5,
@@ -748,9 +812,12 @@ class _EnterRoomCard extends StatelessWidget {
           ),
           verticalSpacing(14),
           Material(
-            color: accentColor,
+            color: isDoctorInRoom
+                ? accentColor
+                : accentColor.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(12.r),
             child: InkWell(
+              // Still tappable while waiting — explains why it's disabled.
               onTap: onEnterPressed,
               borderRadius: BorderRadius.circular(12.r),
               child: SizedBox(
@@ -759,14 +826,24 @@ class _EnterRoomCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.videocam_rounded,
-                      size: 18.sp,
-                      color: Colors.white,
-                    ),
+                    if (isDoctorInRoom)
+                      Icon(
+                        Icons.videocam_rounded,
+                        size: 18.sp,
+                        color: Colors.white,
+                      )
+                    else
+                      SizedBox(
+                        width: 14.r,
+                        height: 14.r,
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      ),
                     horizontalSpacing(8),
                     Text(
-                      "دخول إلى $typeName",
+                      isDoctorInRoom ? "ادخل الآن" : "في انتظار الطبيب…",
                       style: AppTextStyles.font14whiteWeight600.copyWith(
                         fontSize: 13.5.sp,
                         fontWeight: FontWeight.w700,
@@ -782,17 +859,26 @@ class _EnterRoomCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                Icons.access_time_rounded,
+                isDoctorInRoom
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.access_time_rounded,
                 size: 13.sp,
-                color: OnlineDoctorTheme.mutedText,
+                color: isDoctorInRoom
+                    ? OnlineDoctorTheme.consultationGreen
+                    : OnlineDoctorTheme.mutedText,
               ),
               horizontalSpacing(5),
-              Text(
-                "يمكنك الدخول عند حلول موعد $typeName",
-                style: AppTextStyles.font12blackWeight400.copyWith(
-                  fontSize: 11.sp,
-                  fontWeight: FontWeight.w600,
-                  color: OnlineDoctorTheme.mutedText,
+              Flexible(
+                child: Text(
+                  footer,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.font12blackWeight400.copyWith(
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w600,
+                    color: isDoctorInRoom
+                        ? OnlineDoctorTheme.consultationGreen
+                        : OnlineDoctorTheme.mutedText,
+                  ),
                 ),
               ),
             ],

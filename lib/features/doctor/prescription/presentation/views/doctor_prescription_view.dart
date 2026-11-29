@@ -13,16 +13,19 @@ import 'package:we_care/features/doctor/prescription/presentation/views/widgets/
 import 'package:we_care/features/doctor/prescription/presentation/views/widgets/prescription_examinations_section_widget.dart';
 import 'package:we_care/features/doctor/prescription/presentation/views/widgets/prescription_instructions_section_widget.dart';
 import 'package:we_care/features/doctor/prescription/presentation/views/widgets/prescription_medicines_section_widget.dart';
+import 'package:we_care/features/doctor/shared/widgets/patient_photo_avatar_widget.dart';
 
 /// What `Routes.doctorPrescriptionView` takes.
 class DoctorPrescriptionViewArgs {
   const DoctorPrescriptionViewArgs({
     required this.bookingId,
     this.patientName,
+    this.patientImageUrl,
   });
 
   final String bookingId;
   final String? patientName;
+  final String? patientImageUrl;
 }
 
 /// The prescription the doctor writes for the patient during the call.
@@ -33,12 +36,16 @@ class DoctorPrescriptionView extends StatelessWidget {
     super.key,
     required this.bookingId,
     this.patientName,
+    this.patientImageUrl,
   });
 
   final String bookingId;
 
   /// Shown in the patient card — hidden when unknown.
   final String? patientName;
+
+  /// The patient's photo in the card; the name's first letter when null.
+  final String? patientImageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +68,7 @@ class DoctorPrescriptionView extends StatelessWidget {
           child: switch (loadStatus) {
             RequestStatus.success => _PrescriptionForm(
                 patientName: patientName?.trim() ?? '',
+                patientImageUrl: patientImageUrl,
               ),
             RequestStatus.failure => _LoadError(
                 onRetry: () =>
@@ -83,9 +91,13 @@ class DoctorPrescriptionView extends StatelessWidget {
 }
 
 class _PrescriptionForm extends StatelessWidget {
-  const _PrescriptionForm({required this.patientName});
+  const _PrescriptionForm({
+    required this.patientName,
+    required this.patientImageUrl,
+  });
 
   final String patientName;
+  final String? patientImageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +112,7 @@ class _PrescriptionForm extends StatelessWidget {
           verticalSpacing(16),
           const _SavedNotice(),
           if (name.isNotEmpty) ...[
-            _PatientCard(name: name),
+            _PatientCard(name: name, imageUrl: patientImageUrl),
             verticalSpacing(14),
           ],
           const PrescriptionDiagnosisCardWidget(),
@@ -319,9 +331,12 @@ class _PrescriptionHeader extends StatelessWidget {
 }
 
 class _PatientCard extends StatelessWidget {
-  const _PatientCard({required this.name});
+  const _PatientCard({required this.name, required this.imageUrl});
 
   final String name;
+
+  /// Null shows the name's first letter.
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -334,21 +349,7 @@ class _PatientCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 48.w,
-            height: 48.w,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColorsManager.examinationBadgeBackground,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              name.characters.first,
-              style: AppTextStyles.font20blackWeight700.copyWith(
-                color: AppColorsManager.examinationBadgeText,
-              ),
-            ),
-          ),
+          PatientPhotoAvatarWidget(name: name, imageUrl: imageUrl),
           horizontalSpacing(12),
           Expanded(
             child: Column(

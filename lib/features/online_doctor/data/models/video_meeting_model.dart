@@ -11,6 +11,7 @@ class VideoMeetingModel {
     this.endedAt,
     this.displayName = '',
     this.role,
+    this.isDoctorInRoom = false,
   });
 
   factory VideoMeetingModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +24,7 @@ class VideoMeetingModel {
       endedAt: DateTime.tryParse(json['endedAt'] as String? ?? ''),
       displayName: json['displayName'] as String? ?? '',
       role: CallParticipantRole.fromApi(json['role'] as String?),
+      isDoctorInRoom: json['isDoctorInRoom'] == true,
     );
   }
 
@@ -40,6 +42,10 @@ class VideoMeetingModel {
 
   /// دور اللى طالب الاجتماع — `null` لو الـ Backend مرجّعهوش.
   final CallParticipantRole? role;
+
+  /// الطبيب جوه غرفة Jitsi دلوقتى — الـ Backend بيحسبه من آخر heartbeat
+  /// من تطبيق الطبيب (أقل من 45 ثانية). المريض مبيدخلش غير وهو `true`.
+  final bool isDoctorInRoom;
 
   /// دومين سيرفر Jitsi (بالـ port لو موجود) — فاضى لو الرابط مش صالح.
   String get domain => Uri.tryParse(meetingUrl)?.authority ?? '';

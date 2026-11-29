@@ -27,6 +27,9 @@ class AppointmentRoomState extends Equatable {
   /// رسالة آخر طلب على المشاركين — نجاح أو فشل، وبتتعرض كـ toast.
   final String participantMessage;
 
+  /// الطبيب جوه غرفة الاجتماع — `null` لحد أول رد.
+  final bool? isDoctorInRoom;
+
   const AppointmentRoomState({
     this.requestStatus = RequestStatus.initial,
     this.room,
@@ -37,6 +40,7 @@ class AppointmentRoomState extends Equatable {
     this.participants = const [],
     this.participantRequestStatus = RequestStatus.initial,
     this.participantMessage = '',
+    this.isDoctorInRoom,
   });
 
   AppointmentRoomState copyWith({
@@ -49,6 +53,7 @@ class AppointmentRoomState extends Equatable {
     List<RoomParticipantModel>? participants,
     RequestStatus? participantRequestStatus,
     String? participantMessage,
+    bool? isDoctorInRoom,
   }) {
     return AppointmentRoomState(
       requestStatus: requestStatus ?? this.requestStatus,
@@ -62,6 +67,7 @@ class AppointmentRoomState extends Equatable {
       participantRequestStatus:
           participantRequestStatus ?? this.participantRequestStatus,
       participantMessage: participantMessage ?? this.participantMessage,
+      isDoctorInRoom: isDoctorInRoom ?? this.isDoctorInRoom,
     );
   }
 
@@ -76,5 +82,6 @@ class AppointmentRoomState extends Equatable {
         participants,
         participantRequestStatus,
         participantMessage,
+        isDoctorInRoom,
       ];
 }

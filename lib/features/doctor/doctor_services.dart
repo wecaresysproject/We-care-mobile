@@ -135,6 +135,12 @@ abstract class DoctorServices {
     @Query("appointmentId") String appointmentId,
   );
 
+  @POST(DoctorApiConstants.videoMeetingPresence)
+  Future<dynamic> sendVideoMeetingPresence(
+    @Query("appointmentId") String appointmentId,
+    @Query("state") String state,
+  );
+
   @POST(DoctorApiConstants.endVideoMeeting)
   Future<dynamic> endVideoMeeting(
     @Query("appointmentId") String appointmentId,
@@ -164,11 +170,20 @@ abstract class DoctorServices {
   @GET(DoctorApiConstants.openPatientFiles)
   Future<dynamic> getOpenPatientFiles(@Query("search") String? search);
 
+  @GET(DoctorApiConstants.scheduledBookings)
+  Future<dynamic> getScheduledBookings(@Query("search") String? search);
+
   @GET(DoctorApiConstants.previousPatients)
   Future<dynamic> getPreviousPatients(@Query("search") String? search);
 
   @GET(DoctorApiConstants.getStatistics)
   Future<dynamic> getStatistics(
+    @Query("month") int month,
+    @Query("year") int year,
+  );
+
+  @GET(DoctorApiConstants.getAccountStatement)
+  Future<dynamic> getAccountStatement(
     @Query("month") int month,
     @Query("year") int year,
   );

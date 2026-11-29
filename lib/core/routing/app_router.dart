@@ -49,6 +49,10 @@ import 'package:we_care/features/doctor/prescription/logic/cubit/doctor_prescrip
 import 'package:we_care/features/doctor/prescription/presentation/views/doctor_prescription_view.dart';
 import 'package:we_care/features/doctor/prescription/presentation/views/doctor_prescription_preview_view.dart';
 import 'package:we_care/features/doctor/patient_files/logic/patient_files_cubit.dart';
+import 'package:we_care/features/doctor/scheduled_bookings/logic/scheduled_bookings_cubit.dart';
+import 'package:we_care/features/doctor/scheduled_bookings/presentation/views/scheduled_bookings_view.dart';
+import 'package:we_care/features/doctor/account_statement/logic/account_statement_cubit.dart';
+import 'package:we_care/features/doctor/account_statement/presentation/views/account_statement_view.dart';
 import 'package:we_care/features/doctor/statistics/logic/doctor_statistics_cubit.dart';
 import 'package:we_care/features/doctor/statistics/presentation/views/doctor_statistics_view.dart';
 import 'package:we_care/features/doctor/patient_files/presentation/views/doctor_patient_files_view.dart';
@@ -982,12 +986,15 @@ class AppRouter {
           builder: (_) => ExaminationRoomView(booking: booking),
         );
       case Routes.examinationCallView:
-        final booking = arguments as BookingModel;
+        final args = arguments as ExaminationCallArgs;
         return MaterialPageRoute(
           builder: (_) => BlocProvider<ExaminationCallCubit>(
-            create: (_) =>
-                getIt<ExaminationCallCubit>()..loadMeeting(booking.bookingId),
-            child: ExaminationCallView(booking: booking),
+            create: (_) => getIt<ExaminationCallCubit>()
+              ..loadMeeting(args.booking.bookingId),
+            child: ExaminationCallView(
+              booking: args.booking,
+              questions: args.questions,
+            ),
           ),
         );
       case Routes.consultationReviewView:
@@ -1066,6 +1073,7 @@ class AppRouter {
             child: DoctorPrescriptionView(
               bookingId: args.bookingId,
               patientName: args.patientName,
+              patientImageUrl: args.patientImageUrl,
             ),
           ),
         );
@@ -1088,6 +1096,20 @@ class AppRouter {
           builder: (_) => BlocProvider<DoctorStatisticsCubit>(
             create: (_) => getIt<DoctorStatisticsCubit>()..load(),
             child: const DoctorStatisticsView(),
+          ),
+        );
+      case Routes.doctorAccountStatementView:
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider<AccountStatementCubit>(
+            create: (_) => getIt<AccountStatementCubit>()..load(),
+            child: const AccountStatementView(),
+          ),
+        );
+      case Routes.doctorScheduledBookingsView:
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider<ScheduledBookingsCubit>(
+            create: (_) => getIt<ScheduledBookingsCubit>()..load(),
+            child: const ScheduledBookingsView(),
           ),
         );
       case Routes.doctorPatientFilesView:

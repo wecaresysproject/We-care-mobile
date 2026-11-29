@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,6 +18,11 @@ class DoctorVideoCallCubit extends Cubit<DoctorVideoCallState>
   final VideoCallRepo _videoCallRepo;
 
   String _appointmentId = '';
+
+  /// How often the doctor app confirms it's still in the room. The backend
+  /// drops `isDoctorInRoom` 45 seconds after the last one.
+  static const _heartbeatInterval = Duration(seconds: 20);
+  Timer? _heartbeatTimer;
 
   /// Creates the appointment's meeting (or gets the existing one) and marks
   /// it started, so the patient side is let in.
@@ -94,6 +101,42 @@ class DoctorVideoCallCubit extends Cubit<DoctorVideoCallState>
         return error.errors.first;
       },
     );
+  }
+
+  /// The doctor is inside the Jitsi room — the patient can join now.
+  void markDoctorJoined() {
+    _sendPresence(DoctorPresenceState.joined);
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = Timer.periodic(
+      _heartbeatInterval,
+      (_) => _sendPresence(DoctorPresenceState.heartbeat),
+    );
+  }
+
+  /// The doctor left the room (hung up, or the connection dropped).
+  void markDoctorLeft() {
+    if (_heartbeatTimer == null) return;
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _sendPresence(DoctorPresenceState.left);
+  }
+
+  Future<void> _sendPresence(DoctorPresenceState presence) async {
+    if (_appointmentId.isEmpty) return;
+    final result = await _videoCallRepo.sendPresence(_appointmentId, presence);
+    result.when(
+      success: (_) => VideoCallLogger.info('presence → ${presence.name}'),
+      // A missed heartbeat is covered by the next one.
+      failure: (error) => VideoCallLogger.warning(
+        'presence ${presence.name} failed → ${error.errors.first}',
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    markDoctorLeft();
+    return super.close();
   }
 
   void _emitFailure(String step, String message, {String details = ''}) {

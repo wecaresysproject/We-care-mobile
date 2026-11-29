@@ -5,7 +5,7 @@ import 'package:we_care/generated/l10n.dart';
 
 /// The mic / camera / end-call / speaker control row at the bottom of the
 /// video call screen. Mic and camera mirror the live Jitsi room state; the
-/// speaker is a local UI toggle only.
+/// speaker switches the audio output natively (CallAudioOutput).
 class VideoCallControlsRowWidget extends StatelessWidget {
   const VideoCallControlsRowWidget({
     super.key,
