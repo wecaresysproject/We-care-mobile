@@ -11,6 +11,7 @@ import 'package:we_care/core/models/medical_module_enum.dart';
 import 'package:we_care/core/networking/models/care_context_manager_model.dart';
 import 'package:we_care/core/routing/routes.dart';
 import 'package:we_care/features/contact_support/presentation/views/contact_support_modal.dart';
+import 'package:we_care/features/doctor_patient_chat/presentation/chat_navigation.dart';
 import 'package:we_care/features/home_tab/Presentation/views/widgets/banner_crausal_widget.dart';
 import 'package:we_care/features/home_tab/Presentation/views/widgets/custom_home_app_bar.dart';
 import 'package:we_care/features/home_tab/Presentation/views/widgets/faq_section_widget.dart';
@@ -146,12 +147,10 @@ class HomeTabView extends StatelessWidget {
                       ),
 
                       HomeSecondCategoryItem(
-                        categoryName: "لست\nوحدك",
-                        imagePath: "assets/images/support_rooms_icon.png",
-                        onTap: () {},
-                        isInactive: true,
+                        categoryName: "تواصل مع\nطبيبك",
+                        imagePath: "assets/images/Chat.png",
+                        onTap: () => openChatConversations(context),
                       ),
-
                       HomeSecondCategoryItem(
                         categoryName: "بحث عن\nطبيب",
                         imagePath: "assets/images/search_for_doctor_icon.png",
@@ -159,8 +158,8 @@ class HomeTabView extends StatelessWidget {
                         isInactive: true,
                       ),
                       HomeSecondCategoryItem(
-                        categoryName: "تقييم\nالاطباء",
-                        imagePath: "assets/images/doctors_evaluation.png",
+                        categoryName: "لست\nوحدك",
+                        imagePath: "assets/images/support_rooms_icon.png",
                         onTap: () {},
                         isInactive: true,
                       ),

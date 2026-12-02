@@ -16,10 +16,15 @@ class BookingHistoryCardItem extends StatelessWidget {
     super.key,
     required this.booking,
     required this.onViewDetailsPressed,
+    this.onContactDoctorPressed,
   });
 
   final BookingHistoryModel booking;
   final VoidCallback onViewDetailsPressed;
+
+  /// "تواصل مع الطبيب عبر الرسائل" — بيفتح الشات مع الطبيب. مبيظهرش لو
+  /// `null`.
+  final VoidCallback? onContactDoctorPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +52,19 @@ class BookingHistoryCardItem extends StatelessWidget {
                 children: [
                   // بلوك الطبيب واخد كل المساحة المتبقية عشان الاسم والتخصص
                   // والمستشفى يبانوا أكبر وأوضح.
-                  Expanded(child: _HistoryDoctorBlock(doctor: booking.doctor)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _HistoryDoctorBlock(doctor: booking.doctor),
+                        if (onContactDoctorPressed != null) ...[
+                          const Spacer(),
+                          verticalSpacing(8),
+                          _ContactDoctorLink(onPressed: onContactDoctorPressed!),
+                        ],
+                      ],
+                    ),
+                  ),
                   Container(
                     width: 1,
                     margin:
@@ -387,6 +404,57 @@ class _HistoryDetailRow extends StatelessWidget {
         horizontalSpacing(5),
         Expanded(child: child),
       ],
+    );
+  }
+}
+
+/// "💬 تواصل مع الطبيب عبر الرسائل" — تحت بيانات الطبيب.
+class _ContactDoctorLink extends StatelessWidget {
+  const _ContactDoctorLink({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8.r),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 4.h),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: EdgeInsets.all(4.r),
+              decoration: const BoxDecoration(
+                color: OnlineDoctorTheme.likesBlue,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.chat_bubble_rounded,
+                size: 11.sp,
+                color: Colors.white,
+              ),
+            ),
+            horizontalSpacing(5),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  "تواصل مع الطبيب عبر الرسائل",
+                  maxLines: 1,
+                  style: AppTextStyles.font14blackWeight400.copyWith(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w800,
+                    color: AppColorsManager.mainDarkBlue,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

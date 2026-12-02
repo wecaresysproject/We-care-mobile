@@ -157,6 +157,10 @@ class Routes {
   static const whoCanAccessModulePermissionsView =
       '/whoCanAccessModulePermissionsView';
 
+  //! شات الطبيب ⇄ المريض
+  static const doctorPatientConversationsView = '/doctorPatientConversationsView';
+  static const doctorPatientChatView = '/doctorPatientChatView';
+
   //! طبيبك أون لاين
   static const onlineDoctorView = '/onlineDoctorView';
   static const doctorSearchView = '/doctorSearchView';

@@ -13,12 +13,16 @@ class QuickActionTileWidget extends StatelessWidget {
     required this.iconAssetPath,
     required this.label,
     this.showLiveDot = false,
+    this.badgeCount = 0,
     this.onTap,
   });
 
   final String iconAssetPath;
   final String label;
   final bool showLiveDot;
+
+  /// دايرة حمرا بالعدد فى الركن (غير المقروء) — مبتظهرش لو صفر.
+  final int badgeCount;
   final VoidCallback? onTap;
 
   @override
@@ -69,6 +73,32 @@ class QuickActionTileWidget extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (badgeCount > 0)
+                  PositionedDirectional(
+                    top: 10.h,
+                    end: 10.w,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        minWidth: 20.r,
+                        minHeight: 20.r,
+                      ),
+                      padding: EdgeInsets.symmetric(horizontal: 4.w),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE53935),
+                        borderRadius: BorderRadius.circular(20.r),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        badgeCount > 99 ? "99+" : "$badgeCount",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (showLiveDot)
                   PositionedDirectional(
                     top: 12.h,

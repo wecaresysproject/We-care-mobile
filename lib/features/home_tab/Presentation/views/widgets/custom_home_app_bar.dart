@@ -12,6 +12,7 @@ import 'package:we_care/core/global/theming/app_text_styles.dart';
 import 'package:we_care/core/global/theming/color_manager.dart';
 import 'package:we_care/core/networking/models/care_context_manager_model.dart';
 import 'package:we_care/core/routing/routes.dart';
+import 'package:we_care/features/doctor_patient_chat/presentation/widgets/chat_home_entry.dart';
 import 'package:we_care/features/essential_info/essential_info_view/logic/%20essential_info_view_cubit.dart';
 import 'package:we_care/features/essential_info/essential_info_view/logic/essential_info_view_state.dart';
 import 'package:we_care/features/home_tab/cubits/home/home_cubit.dart';
@@ -209,6 +210,8 @@ class HomeCustomAppBarWidget extends StatelessWidget {
               builder: (context, count, _) => NotificationIcon(count: count),
             ),
           ),
+          SizedBox(width: 8.w),
+          const ChatHomeAppBarIcon(),
           SizedBox(width: 8.w),
 
           /// ---------------- Search Area ----------------

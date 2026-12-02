@@ -10,6 +10,7 @@ import 'package:we_care/core/global/SharedWidgets/error_view_widget.dart';
 import 'package:we_care/core/global/theming/app_text_styles.dart';
 import 'package:we_care/core/global/theming/color_manager.dart';
 import 'package:we_care/core/routing/routes.dart';
+import 'package:we_care/features/doctor_patient_chat/presentation/chat_navigation.dart';
 import 'package:we_care/features/online_doctor/logic/cubit/bookings_history_cubit.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/booking_history_card_item.dart';
 import 'package:we_care/features/online_doctor/presentation/views/widgets/booking_history_filter_dropdown.dart';
@@ -127,6 +128,9 @@ class _BookingsHistoryBody extends StatelessWidget {
             Routes.bookingDetailsView,
             arguments: booking,
           ),
+          onContactDoctorPressed: booking.doctor.id.isEmpty
+              ? null
+              : () => openChatWithDoctor(context, booking.doctor),
         );
       },
     );

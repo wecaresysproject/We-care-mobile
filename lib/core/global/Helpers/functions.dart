@@ -17,6 +17,7 @@ import 'package:we_care/core/global/app_strings.dart';
 import 'package:we_care/core/networking/auth_api_constants.dart';
 import 'package:we_care/core/networking/dio_serices.dart';
 import 'package:we_care/core/routing/routes.dart';
+import 'package:we_care/features/doctor_patient_chat/logic/chat_unread_counter.dart';
 
 ///
 final formatter = NumberFormat.decimalPattern('ar');
@@ -413,6 +414,8 @@ Future<void> restoreCurrentUserType() async {
 /// Dio auth header. [AppStrings.hasRunBefore] is written back so the next
 /// launch isn't treated as a fresh install, which would wipe a new login.
 Future<void> clearUserSession() async {
+  // اتصال الشات مينفعش يعيش بعد التوكن اللى فتحه.
+  await ChatUnreadCounter.stop();
   await CacheHelper.clearAllSecuredData();
   await CacheHelper.clearAllData();
   await CacheHelper.setData(AppStrings.hasRunBefore, true);
