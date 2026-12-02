@@ -209,6 +209,10 @@ import '../global/Helpers/image_quality_detector.dart';
 import '../networking/access_management_service.dart';
 import '../networking/auth_service.dart';
 import '../networking/dio_serices.dart';
+import 'package:we_care/features/doctor_patient_chat/data/realtime/doctor_patient_chat_realtime_client.dart';
+import 'package:we_care/features/doctor_patient_chat/data/repos/doctor_patient_chat_repo.dart';
+import 'package:we_care/features/doctor_patient_chat/doctor_patient_chat_services.dart';
+import 'package:we_care/features/doctor_patient_chat/logic/conversations_cubit.dart';
 import '../networking/risk_behaviors_service.dart';
 
 final getIt = GetIt.instance;
@@ -641,6 +645,9 @@ void setupAppCubits() {
   getIt.registerFactory<AccountStatementCubit>(
     () => AccountStatementCubit(getIt<AccountStatementRepo>()),
   );
+  getIt.registerFactory<ConversationsCubit>(
+    () => ConversationsCubit(getIt<DoctorPatientChatRepo>()),
+  );
   getIt.registerFactory<ScheduledBookingsCubit>(
     () => ScheduledBookingsCubit(getIt<ScheduledBookingsRepo>()),
   );
@@ -1056,6 +1063,13 @@ void setupAppRepos() {
   getIt.registerLazySingleton<AccountStatementRepo>(
     () => AccountStatementRepo(getIt<DoctorServices>()),
   );
+  // ChatCubit بيتعمل فى AppRouter لأنه محتاج ChatViewArgs.
+  getIt.registerLazySingleton<DoctorPatientChatRepo>(
+    () => RemoteDoctorPatientChatRepo(
+      getIt<DoctorPatientChatServices>(),
+      getIt<DoctorPatientChatRealtimeClient>(),
+    ),
+  );
   getIt.registerLazySingleton<ScheduledBookingsRepo>(
     () => ScheduledBookingsRepo(getIt<DoctorServices>()),
   );
@@ -1209,6 +1223,13 @@ void setupAppServices() {
   );
   getIt.registerLazySingleton<DoctorServices>(
     () => DoctorServices(dio),
+  );
+  getIt.registerLazySingleton<DoctorPatientChatServices>(
+    () => DoctorPatientChatServices(dio),
+  );
+  // اتصال واحد بالـ hub للتطبيق كله.
+  getIt.registerLazySingleton<DoctorPatientChatRealtimeClient>(
+    () => DoctorPatientChatRealtimeClient(),
   );
   getIt.registerLazySingleton<OnlineDoctorServices>(
     () => OnlineDoctorServices(

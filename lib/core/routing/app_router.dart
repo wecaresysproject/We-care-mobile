@@ -50,6 +50,11 @@ import 'package:we_care/features/doctor/prescription/presentation/views/doctor_p
 import 'package:we_care/features/doctor/prescription/presentation/views/doctor_prescription_preview_view.dart';
 import 'package:we_care/features/doctor/patient_files/logic/patient_files_cubit.dart';
 import 'package:we_care/features/doctor/scheduled_bookings/logic/scheduled_bookings_cubit.dart';
+import 'package:we_care/features/doctor_patient_chat/data/repos/doctor_patient_chat_repo.dart';
+import 'package:we_care/features/doctor_patient_chat/logic/chat_cubit.dart';
+import 'package:we_care/features/doctor_patient_chat/logic/conversations_cubit.dart';
+import 'package:we_care/features/doctor_patient_chat/presentation/views/chat_view.dart';
+import 'package:we_care/features/doctor_patient_chat/presentation/views/conversations_view.dart';
 import 'package:we_care/features/doctor/scheduled_bookings/presentation/views/scheduled_bookings_view.dart';
 import 'package:we_care/features/doctor/account_statement/logic/account_statement_cubit.dart';
 import 'package:we_care/features/doctor/account_statement/presentation/views/account_statement_view.dart';
@@ -1103,6 +1108,22 @@ class AppRouter {
           builder: (_) => BlocProvider<AccountStatementCubit>(
             create: (_) => getIt<AccountStatementCubit>()..load(),
             child: const AccountStatementView(),
+          ),
+        );
+      case Routes.doctorPatientConversationsView:
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider<ConversationsCubit>(
+            create: (_) => getIt<ConversationsCubit>()..init(),
+            child: const ConversationsView(),
+          ),
+        );
+      case Routes.doctorPatientChatView:
+        final chatArgs = arguments as ChatViewArgs;
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider<ChatCubit>(
+            create: (_) =>
+                ChatCubit(getIt<DoctorPatientChatRepo>(), chatArgs)..init(),
+            child: const ChatView(),
           ),
         );
       case Routes.doctorScheduledBookingsView:
